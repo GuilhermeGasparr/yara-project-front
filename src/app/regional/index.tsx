@@ -516,7 +516,7 @@ export default function RegionalHomeScreen() {
         }
       >
         {/* ─── Erro ──────────────────────────────────────────────────────── */}
-        {error && (
+        {!!error && (
           <TouchableOpacity
             style={styles.errorBanner}
             onPress={carregarNotificacoes}

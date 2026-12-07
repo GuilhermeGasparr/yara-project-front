@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Colors, FontSize, Radius, Spacing } from "@/constants/theme";
+import { normalizar } from "@/utils/filtros";
 
 // ─── Campo de texto / número ──────────────────────────────────────────────────
 
@@ -48,6 +49,10 @@ interface PickerFieldProps {
   onSelect: (v: string) => void;
   error?: string;
   placeholder?: string;
+  /** Mostra um campo de busca no topo da lista (para listas longas). */
+  searchable?: boolean;
+  /** Texto exibido para cada opção (padrão: a própria opção). */
+  getLabel?: (opt: string) => string;
 }
 
 export function PickerField({
@@ -57,8 +62,16 @@ export function PickerField({
   onSelect,
   error,
   placeholder = "Selecione...",
+  searchable = false,
+  getLabel = (opt) => opt,
 }: PickerFieldProps) {
   const [open, setOpen] = useState(false);
+  const [busca, setBusca] = useState("");
+
+  const termo = normalizar(busca);
+  const opcoesVisiveis = termo
+    ? options.filter((opt) => normalizar(getLabel(opt)).includes(termo))
+    : options;
 
   return (
     <View style={styles.fieldWrap}>
@@ -70,23 +83,40 @@ export function PickerField({
           styles.pickerTrigger,
           !!error && styles.inputError,
         ]}
-        onPress={() => setOpen((v) => !v)}
+        onPress={() => {
+          setOpen((v) => !v);
+          setBusca("");
+        }}
         activeOpacity={0.8}
       >
         <Text style={[styles.pickerText, !value && styles.placeholder]}>
-          {value || placeholder}
+          {value ? getLabel(value) : placeholder}
         </Text>
         <View style={[styles.chevron, open && styles.chevronUp]} />
       </TouchableOpacity>
 
       {open && (
         <View style={styles.dropdown}>
+          {searchable && options.length > 0 && (
+            <TextInput
+              style={styles.searchInput}
+              value={busca}
+              onChangeText={setBusca}
+              placeholder="Digite para buscar..."
+              placeholderTextColor={Colors.gray200}
+              autoFocus
+              autoCorrect={false}
+            />
+          )}
           <ScrollView
             nestedScrollEnabled
             showsVerticalScrollIndicator={true}
             keyboardShouldPersistTaps="handled"
           >
-            {options.map((opt) => (
+            {!!termo && opcoesVisiveis.length === 0 && (
+              <Text style={styles.emptyText}>Nenhum resultado encontrado</Text>
+            )}
+            {opcoesVisiveis.map((opt) => (
               <TouchableOpacity
                 key={opt}
                 style={[
@@ -96,6 +126,7 @@ export function PickerField({
                 onPress={() => {
                   onSelect(opt);
                   setOpen(false);
+                  setBusca("");
                 }}
                 activeOpacity={0.7}
               >
@@ -105,7 +136,7 @@ export function PickerField({
                     opt === value && styles.dropdownTextActive,
                   ]}
                 >
-                  {opt}
+                  {getLabel(opt)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -236,6 +267,21 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 4,
+  },
+  searchInput: {
+    borderBottomWidth: 1.5,
+    borderBottomColor: Colors.gray100,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    fontSize: FontSize.base,
+    color: Colors.gray900,
+  },
+  emptyText: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+    fontSize: FontSize.sm,
+    color: Colors.gray400,
+    textAlign: "center",
   },
   dropdownItem: {
     paddingHorizontal: Spacing.md,

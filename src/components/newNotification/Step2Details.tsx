@@ -168,6 +168,7 @@ export function Step2Detalhes({ data, onChange, onNext, onBack }: Props) {
 
       <PickerField
         label="Município *"
+        searchable
         options={data.estado === "Ceará" ? MUNICIPIOS_CEARA : []}
         value={data.municipio}
         onSelect={(v) => {

@@ -3,8 +3,8 @@ import { normalizarNotificacoes } from "@/utils/status";
 import { getItem } from "@/utils/storage";
 import type { Notificacao } from "./NotificationService";
 
-const BASE_URL = "https://yara-project.onrender.com";
-// const BASE_URL = "http://localhost:8000";
+// const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 
 async function authHeader(): Promise<Record<string, string>> {
   const token = await getItem("sentinela_token");
@@ -35,6 +35,28 @@ export async function listarNotificacoesRegionais(): Promise<Notificacao[]> {
 
   return normalizarNotificacoes(data as Notificacao[]);
 }
+
+export interface Municipio {
+  id: number;
+  municipio: string;
+}
+
+export async function listarMunicipiosVR(): Promise<Municipio[]> {
+  const headers = await authHeader();
+
+  const response = await fetch(`${BASE_URL}/vr/municipios`, {
+    headers,
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail ?? "Erro ao carregar municípios.");
+  }
+
+  return data as Municipio[];
+}
+
 export interface DadosSuperintendencia {
   nome: string;
   coads?: string[];

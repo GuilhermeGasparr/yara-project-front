@@ -3,8 +3,8 @@ import { montarQueryRelatorio, type FiltrosRelatorio } from "@/utils/filtros";
 import { normalizarNotificacoes } from "@/utils/status";
 import { getItem } from "@/utils/storage";
 
-const BASE_URL = "https://yara-project.onrender.com";
-// const BASE_URL = "http://localhost:8000";
+// const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 
 const SKIP = { "ngrok-skip-browser-warning": "true" };
 
@@ -12,6 +12,26 @@ async function authHeader(): Promise<Record<string, string>> {
   const token = await getItem("sentinela_token");
   if (!token) throw new Error("Não autenticado.");
   return { ...SKIP, Authorization: `Bearer ${token}` };
+}
+
+// ─── UBS do município ─────────────────────────────────────────────────────────
+
+export interface DadosUBS {
+  id: number;
+  nome: string;
+  municipio: string;
+}
+
+export async function listarDadosUbsCM(): Promise<DadosUBS[]> {
+  const headers = await authHeader();
+  const response = await fetch(`${BASE_URL}/cm/dados_ubs`, { headers });
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail ?? "Erro ao carregar as UBS.");
+  }
+
+  return data as DadosUBS[];
 }
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────

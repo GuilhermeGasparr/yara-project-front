@@ -503,7 +503,7 @@ function NotificacaoDetailModal({
               <AnexosNotificacao midias={item.media_urls} />
 
               {/* ENDEREÇO */}
-              {item.endereco && (
+              {!!item.endereco && (
                 <View style={styles.detailSection}>
                   <Text style={styles.detailSectionTitle}>Endereço</Text>
 

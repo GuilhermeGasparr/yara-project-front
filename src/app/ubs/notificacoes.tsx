@@ -747,7 +747,7 @@ function NotificacaoUBSDetailModal({
                   )}
                 />
 
-                {item.acs_ace_nome && (
+                {!!item.acs_ace_nome && (
                   <DetailRow
                     label="Responsável (ACS/ACE)"
                     value={item.acs_ace_nome}
