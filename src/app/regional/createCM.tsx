@@ -1,5 +1,7 @@
 import { Colors, FontSize, Radius, Spacing } from "@/constants/theme";
+import { listarMunicipiosVR, type Municipio } from "@/services/RegionalService";
 import { getItem } from "@/utils/storage";
+import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -21,8 +23,8 @@ import {
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
-const BASE_URL = "https://yara-project.onrender.com";
-// const BASE_URL = "http://localhost:8000";
+// const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 
 async function criarCoordenadorMunicipal(payload: {
   nome: string;
@@ -197,6 +199,126 @@ function AnimatedField({
   );
 }
 
+// ─── Lista suspensa de municípios ─────────────────────────────────────────────
+
+interface MunicipioSelectProps {
+  opcoes: Municipio[];
+  valor: string;
+  aberto: boolean;
+  carregando: boolean;
+  erroCarregamento: string | null;
+  error?: string;
+  onToggle: () => void;
+  onSelect: (municipio: string) => void;
+  onRetry: () => void;
+}
+
+function MunicipioSelect({
+  opcoes,
+  valor,
+  aberto,
+  carregando,
+  erroCarregamento,
+  error,
+  onToggle,
+  onSelect,
+  onRetry,
+}: MunicipioSelectProps) {
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={styles.selectLabel}>Município</Text>
+
+      {carregando ? (
+        <View style={[styles.selectButton, styles.selectButtonCentered]}>
+          <ActivityIndicator color={Colors.teal600} size="small" />
+        </View>
+      ) : erroCarregamento ? (
+        <View style={styles.selectLoadError}>
+          <Text style={styles.selectLoadErrorText}>{erroCarregamento}</Text>
+          <TouchableOpacity onPress={onRetry} hitSlop={8}>
+            <Text style={styles.selectRetryText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          <Pressable
+            style={[styles.selectButton, !!error && styles.selectButtonError]}
+            onPress={onToggle}
+          >
+            <Text
+              style={[
+                styles.selectButtonText,
+                !valor && styles.selectButtonPlaceholder,
+              ]}
+              numberOfLines={1}
+            >
+              {valor || "Selecione o município"}
+            </Text>
+
+            <Feather
+              name={aberto ? "chevron-up" : "chevron-down"}
+              size={18}
+              color={Colors.teal600}
+            />
+          </Pressable>
+
+          {aberto && (
+            <View style={styles.selectDropdown}>
+              <ScrollView
+                nestedScrollEnabled
+                style={styles.selectDropdownScroll}
+                keyboardShouldPersistTaps="handled"
+              >
+                {opcoes.length === 0 ? (
+                  <Text style={styles.selectEmptyText}>
+                    Nenhum município encontrado para a sua superintendência.
+                  </Text>
+                ) : (
+                  opcoes.map((opcao) => {
+                    const ativa = opcao.municipio === valor;
+
+                    return (
+                      <Pressable
+                        key={opcao.id}
+                        style={[
+                          styles.selectOption,
+                          ativa && styles.selectOptionSelected,
+                        ]}
+                        onPress={() => onSelect(opcao.municipio)}
+                      >
+                        <Text
+                          style={[
+                            styles.selectOptionText,
+                            ativa && styles.selectOptionTextSelected,
+                          ]}
+                        >
+                          {opcao.municipio}
+                        </Text>
+
+                        {ativa && (
+                          <Feather
+                            name="check"
+                            size={16}
+                            color={Colors.teal600}
+                          />
+                        )}
+                      </Pressable>
+                    );
+                  })
+                )}
+              </ScrollView>
+            </View>
+          )}
+        </>
+      )}
+
+      {!!error && !carregando && !erroCarregamento && (
+        <Text style={styles.fieldError}>⚠ {error}</Text>
+      )}
+    </View>
+  );
+}
+
 // ─── Success overlay ──────────────────────────────────────────────────────────
 
 function SuccessOverlay({
@@ -298,9 +420,32 @@ export default function CreateCMScreen() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
+  // Municípios da superintendência do regional para a lista suspensa
+  const [municipios, setMunicipios] = useState<Municipio[]>([]);
+  const [carregandoMun, setCarregandoMun] = useState(true);
+  const [erroMun, setErroMun] = useState<string | null>(null);
+  const [dropdownAberto, setDropdownAberto] = useState(false);
+
+  async function carregarMunicipios() {
+    setCarregandoMun(true);
+    setErroMun(null);
+    try {
+      setMunicipios(await listarMunicipiosVR());
+    } catch (err) {
+      setErroMun(
+        err instanceof Error ? err.message : "Erro ao carregar municípios.",
+      );
+    } finally {
+      setCarregandoMun(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarMunicipios();
+  }, []);
+
   // Refs para navegação
   const cpfRef = useRef<TextInput>(null);
-  const municipioRef = useRef<TextInput>(null);
   const senhaRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
@@ -319,7 +464,7 @@ export default function CreateCMScreen() {
       }
     }
 
-    if (!f.municipio.trim()) {
+    if (!f.municipio) {
       e.municipio = "Município obrigatório.";
     }
 
@@ -344,6 +489,14 @@ export default function CreateCMScreen() {
     setErrors(validate(form));
   }
 
+  function handleSelectMunicipio(municipio: string) {
+    const updated = { ...form, municipio };
+    setForm(updated);
+    setTouched((prev) => ({ ...prev, municipio: true }));
+    setErrors(validate(updated));
+    setDropdownAberto(false);
+  }
+
   async function handleSubmit() {
     setTouched({
       nome: true,
@@ -361,7 +514,7 @@ export default function CreateCMScreen() {
       await criarCoordenadorMunicipal({
         nome: form.nome.trim(),
         cpf: form.cpf.replace(/\D/g, ""),
-        municipio: form.municipio.trim(),
+        municipio: form.municipio,
         senha: form.senha,
       });
       setSuccess(true);
@@ -380,6 +533,7 @@ export default function CreateCMScreen() {
     setTouched(NOT_TOUCHED);
     setErrors({});
     setSuccess(false);
+    setDropdownAberto(false);
   }
 
   return (
@@ -446,21 +600,20 @@ export default function CreateCMScreen() {
             error={touched.cpf ? errors.cpf : undefined}
             keyboardType="numeric"
             returnKeyType="next"
-            onSubmitEditing={() => municipioRef.current?.focus()}
+            onSubmitEditing={() => senhaRef.current?.focus()}
             inputRef={cpfRef}
           />
 
-          <AnimatedField
-            label="Município"
-            value={form.municipio}
-            placeholder=""
-            onChangeText={(v) => handleChange("municipio", v)}
-            onBlur={() => handleBlur("municipio")}
+          <MunicipioSelect
+            opcoes={municipios}
+            valor={form.municipio}
+            aberto={dropdownAberto}
+            carregando={carregandoMun}
+            erroCarregamento={erroMun}
             error={touched.municipio ? errors.municipio : undefined}
-            autoCapitalize="words"
-            returnKeyType="next"
-            onSubmitEditing={() => senhaRef.current?.focus()}
-            inputRef={municipioRef}
+            onToggle={() => setDropdownAberto((v) => !v)}
+            onSelect={handleSelectMunicipio}
+            onRetry={carregarMunicipios}
           />
 
           {/* Senha */}
@@ -493,7 +646,7 @@ export default function CreateCMScreen() {
           />
 
           {/* Resumo do cadastro */}
-          {(form.nome || form.municipio) && (
+          {!!(form.nome || form.municipio) && (
             <View style={styles.previewCard}>
               <Text style={styles.previewLabel}>
                 Resumo do Vigilante Municipal
@@ -648,6 +801,89 @@ const styles = StyleSheet.create({
   },
   eyeBtn: { padding: Spacing.sm },
   eyeIcon: { fontSize: 16 },
+
+  selectLabel: {
+    fontSize: FontSize.xs,
+    fontWeight: "500",
+    color: Colors.teal600,
+    marginBottom: 6,
+    marginLeft: 2,
+  },
+  selectButton: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
+    borderWidth: 1.5,
+    borderColor: Colors.gray100,
+    backgroundColor: Colors.white,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+  },
+  selectButtonCentered: { justifyContent: "center" },
+  selectButtonError: { borderColor: Colors.red400 },
+  selectButtonText: {
+    flex: 1,
+    fontSize: FontSize.base,
+    color: Colors.gray900,
+  },
+  selectButtonPlaceholder: { color: Colors.gray200 },
+  selectDropdown: {
+    marginTop: 6,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.gray100,
+    borderRadius: Radius.md,
+    overflow: "hidden",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+  },
+  selectDropdownScroll: { maxHeight: 220 },
+  selectOption: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.gray100,
+  },
+  selectOptionSelected: { backgroundColor: Colors.teal50 },
+  selectOptionText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    color: Colors.gray600,
+  },
+  selectOptionTextSelected: {
+    color: Colors.teal600,
+    fontWeight: "700",
+  },
+  selectEmptyText: {
+    padding: Spacing.md,
+    fontSize: FontSize.sm,
+    color: Colors.gray400,
+    textAlign: "center",
+  },
+  selectLoadError: {
+    borderWidth: 1.5,
+    borderColor: Colors.red400,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.white,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  selectLoadErrorText: { fontSize: FontSize.sm, color: Colors.red400 },
+  selectRetryText: {
+    fontSize: FontSize.sm,
+    fontWeight: "700",
+    color: Colors.teal600,
+  },
 
   previewCard: {
     backgroundColor: Colors.white,

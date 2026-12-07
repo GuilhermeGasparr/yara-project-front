@@ -1,8 +1,9 @@
+import { PickerField } from "@/components/newNotification/FormField";
 import { Colors, FontSize, Radius, Spacing } from "@/constants/theme";
-import { useAuth } from "@/context/AuthContext";
+import { listarDadosUbsCM, type DadosUBS } from "@/services/CmService";
 import { getItem } from "@/utils/storage";
 import { router } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -21,8 +22,8 @@ import {
 } from "react-native";
 
 // ─── Service ──────────────────────────────────────────────────────────────────
-const BASE_URL = "https://yara-project.onrender.com";
-// const BASE_URL = "http://localhost:8000";
+// const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 
 async function criarUbs(payload: {
   nome: string;
@@ -273,14 +274,11 @@ interface FormErrors {
 }
 
 export default function CreateUbsScreen() {
-  const { user } = useAuth();
-  const municipioPadrao = (user as any)?.municipio ?? "";
-
   const [form, setForm] = useState<FormState>({
     nome: "",
     cpf: "",
     ubs: "",
-    municipio: municipioPadrao,
+    municipio: "",
     senha: "",
     confirmarSenha: "",
   });
@@ -296,10 +294,33 @@ export default function CreateUbsScreen() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
+  // UBS do município do coordenador para a lista suspensa
+  const [listaUbs, setListaUbs] = useState<DadosUBS[]>([]);
+  const [carregandoUbs, setCarregandoUbs] = useState(true);
+  const [erroUbs, setErroUbs] = useState<string | null>(null);
+
+  async function carregarUbs() {
+    setCarregandoUbs(true);
+    setErroUbs(null);
+    try {
+      setListaUbs(await listarDadosUbsCM());
+    } catch (err) {
+      setErroUbs(
+        err instanceof Error ? err.message : "Erro ao carregar as UBS.",
+      );
+    } finally {
+      setCarregandoUbs(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarUbs();
+  }, []);
+
+  const ubsSelecionada = listaUbs.find((u) => String(u.id) === form.ubs);
+
   // Refs para navegação
   const cpfRef = useRef<TextInput>(null);
-  const ubsRef = useRef<TextInput>(null);
-  const municipioRef = useRef<TextInput>(null);
   const senhaRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
@@ -317,13 +338,11 @@ export default function CreateUbsScreen() {
       }
     }
 
-    if (!f.ubs.trim()) {
-      e.ubs = "Código da UBS obrigatório.";
-    } else if (isNaN(Number(f.ubs.trim()))) {
-      e.ubs = "Deve ser um número válido.";
+    if (!f.ubs) {
+      e.ubs = "Selecione a UBS.";
     }
 
-    if (!f.municipio.trim()) {
+    if (!f.municipio) {
       e.municipio = "Município obrigatório.";
     }
 
@@ -348,6 +367,20 @@ export default function CreateUbsScreen() {
     setErrors(validate(form));
   }
 
+  function handleSelectUbs(id: string) {
+    const escolhida = listaUbs.find((u) => String(u.id) === id);
+    if (!escolhida) return;
+
+    const updated = {
+      ...form,
+      ubs: String(escolhida.id),
+      municipio: escolhida.municipio,
+    };
+    setForm(updated);
+    setTouched((prev) => ({ ...prev, ubs: true, municipio: true }));
+    setErrors(validate(updated));
+  }
+
   async function handleSubmit() {
     const allTouched = {
       nome: true,
@@ -367,8 +400,8 @@ export default function CreateUbsScreen() {
       await criarUbs({
         nome: form.nome.trim(),
         cpf: form.cpf.replace(/\D/g, ""),
-        ubs: Number(form.ubs.trim()),
-        municipio: form.municipio.trim(),
+        ubs: Number(form.ubs),
+        municipio: form.municipio,
         senha: form.senha,
       });
       setSuccess(true);
@@ -387,7 +420,7 @@ export default function CreateUbsScreen() {
       nome: "",
       cpf: "",
       ubs: "",
-      municipio: municipioPadrao,
+      municipio: "",
       senha: "",
       confirmarSenha: "",
     });
@@ -466,35 +499,54 @@ export default function CreateUbsScreen() {
             error={touched.cpf ? errors.cpf : undefined}
             keyboardType="numeric"
             returnKeyType="next"
-            onSubmitEditing={() => ubsRef.current?.focus()}
+            onSubmitEditing={() => senhaRef.current?.focus()}
             inputRef={cpfRef}
           />
 
-          <AnimatedField
-            label="Código da UBS (Número)"
-            value={form.ubs}
-            placeholder=""
-            onChangeText={(v) => handleChange("ubs", v)}
-            onBlur={() => handleBlur("ubs")}
-            error={touched.ubs ? errors.ubs : undefined}
-            keyboardType="numeric"
-            returnKeyType="next"
-            onSubmitEditing={() => municipioRef.current?.focus()}
-            inputRef={ubsRef}
-          />
+          {carregandoUbs ? (
+            <View style={styles.fieldWrap}>
+              <ActivityIndicator color={Colors.teal600} size="small" />
+            </View>
+          ) : erroUbs ? (
+            <View style={styles.fieldWrap}>
+              <Text style={styles.fieldError}>⚠ {erroUbs}</Text>
+              <TouchableOpacity onPress={carregarUbs} hitSlop={8}>
+                <Text style={styles.retryText}>Tentar novamente</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <PickerField
+              label="UBS"
+              searchable
+              options={listaUbs.map((u) => String(u.id))}
+              getLabel={(id) =>
+                listaUbs.find((u) => String(u.id) === id)?.nome ?? ""
+              }
+              value={form.ubs}
+              onSelect={handleSelectUbs}
+              placeholder={
+                listaUbs.length
+                  ? "Selecione a UBS..."
+                  : "Nenhuma UBS cadastrada no seu município"
+              }
+              error={touched.ubs ? errors.ubs : undefined}
+            />
+          )}
 
-          <AnimatedField
-            label="Município"
-            value={form.municipio}
-            placeholder=""
-            onChangeText={(v) => handleChange("municipio", v)}
-            onBlur={() => handleBlur("municipio")}
-            error={touched.municipio ? errors.municipio : undefined}
-            autoCapitalize="words"
-            returnKeyType="next"
-            onSubmitEditing={() => senhaRef.current?.focus()}
-            inputRef={municipioRef}
-          />
+          {/* Município: somente leitura, vem do cadastro da UBS */}
+          <View style={styles.fieldWrap}>
+            <Text style={styles.readOnlyLabel}>Município</Text>
+            <View style={styles.readOnlyBox}>
+              <Text
+                style={[
+                  styles.readOnlyText,
+                  !form.municipio && styles.readOnlyPlaceholder,
+                ]}
+              >
+                {form.municipio || "Preenchido ao selecionar a UBS"}
+              </Text>
+            </View>
+          </View>
 
           {/* Senha */}
           <Text style={styles.sectionLabel}>Acesso</Text>
@@ -526,7 +578,7 @@ export default function CreateUbsScreen() {
           />
 
           {/* Resumo do cadastro */}
-          {(form.nome || form.ubs) && (
+          {!!(form.nome || form.ubs) && (
             <View style={styles.previewCard}>
               <Text style={styles.previewLabel}>Resumo da UBS</Text>
               <View style={styles.previewRow}>
@@ -534,8 +586,10 @@ export default function CreateUbsScreen() {
                 <Text style={styles.previewVal}>{form.nome || "—"}</Text>
               </View>
               <View style={styles.previewRow}>
-                <Text style={styles.previewKey}>Código UBS</Text>
-                <Text style={styles.previewVal}>{form.ubs || "—"}</Text>
+                <Text style={styles.previewKey}>UBS</Text>
+                <Text style={styles.previewVal}>
+                  {ubsSelecionada?.nome ?? "—"}
+                </Text>
               </View>
               <View style={styles.previewRow}>
                 <Text style={styles.previewKey}>Município</Text>
@@ -654,6 +708,30 @@ const styles = StyleSheet.create({
   },
 
   fieldWrap: { marginBottom: Spacing.lg },
+  retryText: {
+    fontSize: FontSize.sm,
+    fontWeight: "700",
+    color: Colors.teal600,
+    marginTop: Spacing.sm,
+  },
+  readOnlyLabel: {
+    fontSize: FontSize.xs,
+    fontWeight: "600",
+    color: Colors.gray600,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  readOnlyBox: {
+    borderWidth: 1.5,
+    borderColor: Colors.gray100,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.gray50,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
+  },
+  readOnlyText: { fontSize: FontSize.base, color: Colors.gray900 },
+  readOnlyPlaceholder: { color: Colors.gray400 },
   fieldBox: {
     borderWidth: 1.5,
     borderRadius: Radius.sm,

@@ -156,7 +156,7 @@ export function Step4Anexos({ data, onChange, onNext, onBack }: Props) {
         ))}
       </View>
 
-      {erroAnexo && (
+      {!!erroAnexo && (
         <View style={styles.erroBox} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <Text style={styles.erroTexto}>{erroAnexo}</Text>
         </View>

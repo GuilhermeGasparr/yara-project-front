@@ -675,7 +675,7 @@ export default function LoginScreen() {
               inputRef={senhaRef}
             />
             {/* Erro da API */}
-            {apiError && (
+            {!!apiError && (
               <View style={styles.apiErrorBox}>
                 <Feather
                   name="x-circle"

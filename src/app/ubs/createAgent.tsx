@@ -21,8 +21,8 @@ import {
 } from "react-native";
 
 // ─── Service ──────────────────────────────────────────────────────────────────
-const BASE_URL = "https://yara-project.onrender.com";
-// const BASE_URL = "http://localhost:8000";
+// const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 async function criarAgente(payload: {
   nome: string;
   cpf: string;
@@ -575,7 +575,7 @@ export default function CreateAgentScreen() {
           />
 
           {/* Resumo do cadastro */}
-          {form.nome && form.cpf && (
+          {!!(form.nome && form.cpf) && (
             <View style={styles.previewCard}>
               <Text style={styles.previewLabel}>Resumo do cadastro</Text>
               <View style={styles.previewRow}>

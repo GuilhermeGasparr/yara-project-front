@@ -1,5 +1,10 @@
 import { Colors, FontSize, Radius, Spacing } from "@/constants/theme";
+import {
+  listarSuperintendenciasVE,
+  type Superintendencia,
+} from "@/services/VeService";
 import { getItem } from "@/utils/storage";
+import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -21,8 +26,8 @@ import {
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
-const BASE_URL = "https://yara-project.onrender.com";
-// const BASE_URL = "http://localhost:8000";
+// const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 
 async function criarVigilanteRegional(payload: {
   nome: string;
@@ -197,6 +202,128 @@ function AnimatedField({
   );
 }
 
+// ─── Lista suspensa de superintendências ──────────────────────────────────────
+
+interface SuperintendenciaSelectProps {
+  opcoes: Superintendencia[];
+  valor: string;
+  aberto: boolean;
+  carregando: boolean;
+  erroCarregamento: string | null;
+  error?: string;
+  onToggle: () => void;
+  onSelect: (id: number) => void;
+  onRetry: () => void;
+}
+
+function SuperintendenciaSelect({
+  opcoes,
+  valor,
+  aberto,
+  carregando,
+  erroCarregamento,
+  error,
+  onToggle,
+  onSelect,
+  onRetry,
+}: SuperintendenciaSelectProps) {
+  const selecionada = opcoes.find((s) => String(s.id) === valor);
+
+  return (
+    <View style={styles.fieldWrap}>
+      <Text style={styles.selectLabel}>Superintendência</Text>
+
+      {carregando ? (
+        <View style={[styles.selectButton, styles.selectButtonCentered]}>
+          <ActivityIndicator color={Colors.teal600} size="small" />
+        </View>
+      ) : erroCarregamento ? (
+        <View style={styles.selectLoadError}>
+          <Text style={styles.selectLoadErrorText}>{erroCarregamento}</Text>
+          <TouchableOpacity onPress={onRetry} hitSlop={8}>
+            <Text style={styles.selectRetryText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          <Pressable
+            style={[styles.selectButton, !!error && styles.selectButtonError]}
+            onPress={onToggle}
+          >
+            <Text
+              style={[
+                styles.selectButtonText,
+                !selecionada && styles.selectButtonPlaceholder,
+              ]}
+              numberOfLines={1}
+            >
+              {selecionada ? selecionada.nome : "Selecione a superintendência"}
+            </Text>
+
+            <Feather
+              name={aberto ? "chevron-up" : "chevron-down"}
+              size={18}
+              color={Colors.teal600}
+            />
+          </Pressable>
+
+          {aberto && (
+            <View style={styles.selectDropdown}>
+              <ScrollView
+                nestedScrollEnabled
+                style={styles.selectDropdownScroll}
+                keyboardShouldPersistTaps="handled"
+              >
+                {opcoes.length === 0 ? (
+                  <Text style={styles.selectEmptyText}>
+                    Nenhuma superintendência cadastrada.
+                  </Text>
+                ) : (
+                  opcoes.map((opcao) => {
+                    const ativa = String(opcao.id) === valor;
+
+                    return (
+                      <Pressable
+                        key={opcao.id}
+                        style={[
+                          styles.selectOption,
+                          ativa && styles.selectOptionSelected,
+                        ]}
+                        onPress={() => onSelect(opcao.id)}
+                      >
+                        <Text
+                          style={[
+                            styles.selectOptionText,
+                            ativa && styles.selectOptionTextSelected,
+                          ]}
+                        >
+                          {opcao.nome}
+                        </Text>
+
+                        {ativa && (
+                          <Feather
+                            name="check"
+                            size={16}
+                            color={Colors.teal600}
+                          />
+                        )}
+                      </Pressable>
+                    );
+                  })
+                )}
+              </ScrollView>
+            </View>
+          )}
+        </>
+      )}
+
+      {!!error && !carregando && !erroCarregamento && (
+        <Text style={styles.fieldError}>⚠ {error}</Text>
+      )}
+    </View>
+  );
+}
+
 // ─── Success overlay ──────────────────────────────────────────────────────────
 
 function SuccessOverlay({
@@ -299,9 +426,40 @@ export default function CreateVRScreen() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
+  // Superintendências disponíveis para a lista suspensa
+  const [superintendencias, setSuperintendencias] = useState<
+    Superintendencia[]
+  >([]);
+  const [carregandoSuper, setCarregandoSuper] = useState(true);
+  const [erroSuper, setErroSuper] = useState<string | null>(null);
+  const [dropdownAberto, setDropdownAberto] = useState(false);
+
+  async function carregarSuperintendencias() {
+    setCarregandoSuper(true);
+    setErroSuper(null);
+    try {
+      setSuperintendencias(await listarSuperintendenciasVE());
+    } catch (err) {
+      setErroSuper(
+        err instanceof Error
+          ? err.message
+          : "Erro ao carregar superintendências.",
+      );
+    } finally {
+      setCarregandoSuper(false);
+    }
+  }
+
+  useEffect(() => {
+    carregarSuperintendencias();
+  }, []);
+
+  const superintendenciaSelecionada = superintendencias.find(
+    (s) => String(s.id) === form.superintendencia,
+  );
+
   // Refs para navegação
   const cpfRef = useRef<TextInput>(null);
-  const superRef = useRef<TextInput>(null);
   const senhaRef = useRef<TextInput>(null);
   const confirmRef = useRef<TextInput>(null);
 
@@ -320,10 +478,8 @@ export default function CreateVRScreen() {
       }
     }
 
-    if (!f.superintendencia.trim()) {
+    if (!f.superintendencia) {
       e.superintendencia = "Superintendência obrigatória.";
-    } else if (!/^\d+$/.test(f.superintendencia.trim())) {
-      e.superintendencia = "Deve ser um número inteiro válido.";
     }
 
     if (!f.senha) e.senha = "Senha obrigatória.";
@@ -347,6 +503,14 @@ export default function CreateVRScreen() {
     setErrors(validate(form));
   }
 
+  function handleSelectSuperintendencia(id: number) {
+    const updated = { ...form, superintendencia: String(id) };
+    setForm(updated);
+    setTouched((prev) => ({ ...prev, superintendencia: true }));
+    setErrors(validate(updated));
+    setDropdownAberto(false);
+  }
+
   async function handleSubmit() {
     setTouched({
       nome: true,
@@ -364,7 +528,7 @@ export default function CreateVRScreen() {
       await criarVigilanteRegional({
         nome: form.nome.trim(),
         cpf: form.cpf.replace(/\D/g, ""),
-        superintendencia: Number(form.superintendencia.trim()),
+        superintendencia: Number(form.superintendencia),
         senha: form.senha,
       });
       setSuccess(true);
@@ -383,6 +547,7 @@ export default function CreateVRScreen() {
     setTouched(NOT_TOUCHED);
     setErrors({});
     setSuccess(false);
+    setDropdownAberto(false);
   }
 
   return (
@@ -448,23 +613,22 @@ export default function CreateVRScreen() {
             error={touched.cpf ? errors.cpf : undefined}
             keyboardType="numeric"
             returnKeyType="next"
-            onSubmitEditing={() => superRef.current?.focus()}
+            onSubmitEditing={() => senhaRef.current?.focus()}
             inputRef={cpfRef}
           />
 
-          <AnimatedField
-            label="Superintendência (Número)"
-            value={form.superintendencia}
-            placeholder=""
-            onChangeText={(v) => handleChange("superintendencia", v)}
-            onBlur={() => handleBlur("superintendencia")}
+          <SuperintendenciaSelect
+            opcoes={superintendencias}
+            valor={form.superintendencia}
+            aberto={dropdownAberto}
+            carregando={carregandoSuper}
+            erroCarregamento={erroSuper}
             error={
               touched.superintendencia ? errors.superintendencia : undefined
             }
-            keyboardType="numeric"
-            returnKeyType="next"
-            onSubmitEditing={() => senhaRef.current?.focus()}
-            inputRef={superRef}
+            onToggle={() => setDropdownAberto((v) => !v)}
+            onSelect={handleSelectSuperintendencia}
+            onRetry={carregarSuperintendencias}
           />
 
           {/* Senha */}
@@ -497,7 +661,7 @@ export default function CreateVRScreen() {
           />
 
           {/* Resumo do cadastro */}
-          {(form.nome || form.superintendencia) && (
+          {!!(form.nome || form.superintendencia) && (
             <View style={styles.previewCard}>
               <Text style={styles.previewLabel}>Resumo do Vigilante</Text>
               <View style={styles.previewRow}>
@@ -507,7 +671,7 @@ export default function CreateVRScreen() {
               <View style={styles.previewRow}>
                 <Text style={styles.previewKey}>Superintendência</Text>
                 <Text style={styles.previewVal}>
-                  {form.superintendencia || "—"}
+                  {superintendenciaSelecionada?.nome ?? "—"}
                 </Text>
               </View>
             </View>
@@ -652,6 +816,89 @@ const styles = StyleSheet.create({
   },
   eyeBtn: { padding: Spacing.sm },
   eyeIcon: { fontSize: 16 },
+
+  selectLabel: {
+    fontSize: FontSize.xs,
+    fontWeight: "500",
+    color: Colors.teal600,
+    marginBottom: 6,
+    marginLeft: 2,
+  },
+  selectButton: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.sm,
+    borderWidth: 1.5,
+    borderColor: Colors.gray100,
+    backgroundColor: Colors.white,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+  },
+  selectButtonCentered: { justifyContent: "center" },
+  selectButtonError: { borderColor: Colors.red400 },
+  selectButtonText: {
+    flex: 1,
+    fontSize: FontSize.base,
+    color: Colors.gray900,
+  },
+  selectButtonPlaceholder: { color: Colors.gray200 },
+  selectDropdown: {
+    marginTop: 6,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.gray100,
+    borderRadius: Radius.md,
+    overflow: "hidden",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+  },
+  selectDropdownScroll: { maxHeight: 220 },
+  selectOption: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.gray100,
+  },
+  selectOptionSelected: { backgroundColor: Colors.teal50 },
+  selectOptionText: {
+    flex: 1,
+    fontSize: FontSize.sm,
+    color: Colors.gray600,
+  },
+  selectOptionTextSelected: {
+    color: Colors.teal600,
+    fontWeight: "700",
+  },
+  selectEmptyText: {
+    padding: Spacing.md,
+    fontSize: FontSize.sm,
+    color: Colors.gray400,
+    textAlign: "center",
+  },
+  selectLoadError: {
+    borderWidth: 1.5,
+    borderColor: Colors.red400,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.white,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  selectLoadErrorText: { fontSize: FontSize.sm, color: Colors.red400 },
+  selectRetryText: {
+    fontSize: FontSize.sm,
+    fontWeight: "700",
+    color: Colors.teal600,
+  },
 
   previewCard: {
     backgroundColor: Colors.white,
