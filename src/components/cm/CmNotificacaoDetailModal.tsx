@@ -118,23 +118,23 @@ export function CmNotificacaoDetailModal({
     {
       label: "⟳ Em investigação",
       status: "EM INVESTIGAÇÃO",
-      bg: "#FAEEDA",
-      border: "#FAC775",
-      color: "#854F0B",
+      bg: "#f3d5b0",
+      border: "#ffcd93",
+      color: "#C2410C",
     },
     {
       label: "✗ Não verídico",
       status: "NÃO VERÍDICO",
-      bg: "#FDE8E8",
-      border: "#F7C1C1",
-      color: "#C62828",
+      bg: "#e4b1ff",
+      border: "#e07aff",
+      color: "#6002b9",
     },
     {
       label: "■ Encerrado",
       status: "ENCERRADO",
       bg: "#F0EEE9",
       border: "#D9D5CC",
-      color: Colors.gray600,
+      color: "#082367",
     },
   ];
 

@@ -488,8 +488,8 @@ export default function RegionalHomeScreen() {
 
       <View style={styles.topbar}>
         <View style={styles.topbarInfo}>
-          <Text style={styles.appLabel}>Vigilância Regional</Text>
-          <Text style={styles.topbarTitle}>Olá, {nome}</Text>
+          <Text style={styles.appLabel}>NoteAlerta</Text>
+          <Text style={styles.topbarTitle}>Perfil Regional</Text>
         </View>
         <TouchableOpacity
           style={styles.profileButton}

@@ -94,7 +94,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Sair da conta</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>Sentinela Saúde · v1.0</Text>
+        <Text style={styles.version}>NoteAlerta · v1.0</Text>
         <View style={{ height: Spacing.xxl }} />
       </ScrollView>
     </View>

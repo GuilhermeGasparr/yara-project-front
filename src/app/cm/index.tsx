@@ -83,7 +83,7 @@ export default function CMScreen() {
           <Text style={s.topbarSub}>Vigilância Municipal</Text>
 
           <Text style={s.topbarTitle} numberOfLines={1}>
-            {municipio}
+            Perfil Municipal - {municipio}
           </Text>
         </View>
 

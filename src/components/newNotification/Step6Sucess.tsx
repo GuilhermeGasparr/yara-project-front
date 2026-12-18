@@ -32,7 +32,7 @@ export function Step6Sucesso({ notificacaoId }: Props) {
         <View style={styles.statusRow}>
           <Text style={styles.statusLabel}>Status inicial</Text>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>EM ANDAMENTO</Text>
+            <Text style={styles.badgeText}>PENDENTE</Text>
           </View>
         </View>
         <Text style={styles.statusInfo}>

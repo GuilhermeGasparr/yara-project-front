@@ -369,10 +369,10 @@ export default function EstadualHomeScreen() {
 
       <View style={styles.topbar}>
         <View style={styles.topbarTextContainer}>
-          <Text style={styles.appLabel}>Vigilância Estadual</Text>
+          <Text style={styles.appLabel}>NoteAlerta</Text>
 
           <Text style={styles.topbarTitle} numberOfLines={1}>
-            Monitoramento do estado
+            Perfil Estadual
           </Text>
         </View>
 
@@ -695,8 +695,8 @@ export default function EstadualHomeScreen() {
               {dashboard.pendentes > 0 ? (
                 <AlertCard
                   icon="clock"
-                  title={`${dashboard.pendentes} notificação${
-                    dashboard.pendentes === 1 ? "" : "ões"
+                  title={`${dashboard.pendentes} ${
+                    dashboard.pendentes === 1 ? "notificação" : "notificações"
                   } pendente${dashboard.pendentes === 1 ? "" : "s"}`}
                   description="Existem registros que ainda estão no status inicial e merecem acompanhamento."
                 />

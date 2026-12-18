@@ -646,8 +646,8 @@ export default function AgenteHomeScreen() {
       {/* Topbar */}
       <View style={styles.topbar}>
         <View>
-          <Text style={styles.appLabel}>Sentinela Saúde</Text>
-          <Text style={styles.topbarTitle}>Início</Text>
+          <Text style={styles.appLabel}>NoteAlerta</Text>
+          <Text style={styles.topbarTitle}>Perfil {agente?.cargo}</Text>
         </View>
         <TouchableOpacity
           style={styles.profileBtn}
@@ -680,7 +680,7 @@ export default function AgenteHomeScreen() {
         <View style={styles.greetingBlock}>
           <Text style={styles.greetingSub}>{getSaudacao()}</Text>
           <Text style={styles.greetingName}>
-            {agente?.nome ?? "Agente"} · {agente?.cargo ?? "ACS"}
+            {agente?.nome ?? "Agente"}
           </Text>
         </View>
 

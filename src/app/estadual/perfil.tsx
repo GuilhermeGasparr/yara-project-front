@@ -174,7 +174,7 @@ export default function EstadualProfileScreen() {
         </TouchableOpacity>
 
         <Text style={styles.version}>
-          Sentinela Saúde · v1.0
+          NoteAlerta · v1.0
         </Text>
 
         <View
