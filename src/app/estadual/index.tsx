@@ -573,6 +573,32 @@ export default function EstadualHomeScreen() {
             </View>
           </TouchableOpacity>
         </View>
+        <View style={styles.sectionSpacing}>
+          <SectionHeader icon="plus-square" title="Gerenciar UBS" />
+
+          <TouchableOpacity
+            style={styles.mapShortcut}
+            onPress={() => router.navigate("/estadual/createUbs")}
+            activeOpacity={0.85}
+          >
+            <View style={styles.mapShortcutIcon}>
+              <Feather name="plus-square" size={21} color={Colors.teal600} />
+            </View>
+
+            <View style={styles.mapShortcutContent}>
+              <Text style={styles.mapShortcutTitle}>Cadastrar UBS</Text>
+
+              <Text style={styles.mapShortcutDescription}>
+                Cadastre uma nova Unidade Básica de Saúde em um município do
+                estado.
+              </Text>
+            </View>
+
+            <View style={styles.mapShortcutArrow}>
+              <Feather name="chevron-right" size={20} color={Colors.gray400} />
+            </View>
+          </TouchableOpacity>
+        </View>
         {/* ================================================================
          * Distribuição por categoria (Linha Vertical / Cards Separados)
          * ============================================================ */}

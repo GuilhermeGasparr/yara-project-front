@@ -1,10 +1,11 @@
 import { montarQueryRelatorio, type FiltrosRelatorio } from "@/utils/filtros";
 import { normalizarNotificacoes } from "@/utils/status";
 import { getItem } from "@/utils/storage";
+import type { DadosUBS } from "./CmService";
 import type { Notificacao } from "./NotificationService";
 
-const BASE_URL = "https://yara-project.onrender.com";
-//const BASE_URL = "http://localhost:8000";
+//const BASE_URL = "https://yara-project.onrender.com";
+const BASE_URL = "http://localhost:8000";
 
 async function authHeader(): Promise<Record<string, string>> {
   const token = await getItem("sentinela_token");
@@ -53,6 +54,46 @@ export async function listarSuperintendenciasVE(): Promise<Superintendencia[]> {
   }
 
   return data as Superintendencia[];
+}
+
+/** UBS cadastradas em todos os municípios. */
+export async function listarDadosUbsVE(): Promise<DadosUBS[]> {
+  const headers = await authHeader();
+
+  const response = await fetch(`${BASE_URL}/ve/dados_ubs`, { headers });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail ?? "Erro ao carregar as UBS.");
+  }
+
+  return data as DadosUBS[];
+}
+
+/** Cadastra uma nova UBS (não uma conta UBS). O estado é definido pelo backend. */
+export async function criarUbsVE(payload: {
+  nome: string;
+  municipio: string;
+}): Promise<void> {
+  const headers = await authHeader();
+
+  const response = await fetch(`${BASE_URL}/ve/criar_ubs`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    let mensagem = "Erro ao cadastrar a UBS.";
+
+    try {
+      const data = await response.json();
+      if (typeof data.detail === "string") mensagem = data.detail;
+    } catch {}
+
+    throw new Error(mensagem);
+  }
 }
 
 export async function baixarRelatorioXlsxVE(
